@@ -123,7 +123,8 @@ async function enter(user){
  if(localStorage.getItem("sync-owner")!==null&&localStorage.getItem("sync-owner")!==role)await wipe();
  localStorage.setItem("sync-owner",role);
  $("#note").textContent="Wird geladen …";
- await sync();unlock();
+ if(document.activeElement)document.activeElement.blur();
+ await sync();if($("#note").textContent==="Wird geladen …")$("#note").textContent="";unlock();
 }
 $("#lf").onsubmit=async function(e){
  e.preventDefault();if(!sb)return;var name=$("input[name=who]:checked").value;$("#err").textContent="";

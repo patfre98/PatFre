@@ -96,6 +96,9 @@ summary{font-weight:800;cursor:pointer;padding:4px 2px}details form{margin:10px 
 .pick label span{font-size:32px;line-height:1.1}
 .pick label:has(input:checked){border-color:var(--accent);font-weight:800}
 .pick label:has(input:focus-visible){outline:3px solid var(--accent)}
+h2.kat{font-size:20px;font-weight:800;color:var(--text);margin-top:20px}.bhead{margin:18px 0 8px}.bhead input{font-weight:800;font-size:18px}tr.sub button{padding:6px}
+.day .line:first-child:last-child{border:0}
+#pd{cursor:default}
 </style></head><body>
 <div id="login"><form id="lf"><div class="pick"><label><input type="radio" name="who" value="Patrick" required><span>👨</span>Patrick</label><label><input type="radio" name="who" value="Carina"><span>👩</span>Carina</label><label><input type="radio" name="who" value="Besucher"><span>👤</span>Besucher</label></div><input type="password" id="pw" placeholder="Passwort" autocomplete="current-password" aria-label="Passwort"><button class="pri">Öffnen</button></form><p class="muted" id="err" role="alert"></p></div>
 <header hidden><button id="back" aria-label="Zurück">‹</button><h1 id="ttl"></h1><button id="me" aria-label="Menü"></button></header>
@@ -111,15 +114,16 @@ try{data=JSON.parse(localStorage.getItem("hub-v1"))||data}catch(e){}
 function fix(){
  data.tiles=data.tiles||[];data.items=data.items||{};data.sec=data.sec||{};data.sport=data.sport||{ex:[],w:{}};
  function def(k,names,cols){if(!data.sec[k])data.sec[k]=names.map(function(n){return{n:n,cols:cols.slice(),rows:[]}})}
- def("todo",["ASAP","Someday"],["To-Do"]);def("todocb",["ASAP","Someday"],["To-Do"]);["","@C"].forEach(function(u){def("todo"+u,["ASAP","Someday"],["To-Do"]);def("read"+u,["Deutsch","Englisch"],["Titel","Autor"]);def("shop"+u,["Liste"],["Produkt","Ort"]);if(!data.sec["note"+u])data.sec["note"+u]=[{n:"Notiz",note:""}]});def("shopcb",["Liste"],["Produkt","Ort"]);def("watch",["Filme","Serien"],["Titel","Plattform"]);def("read",["Deutsch","Englisch"],["Titel","Autor"]);
+ def("todo",["ASAP","Someday"],["To-Do"]);def("todocb",["ASAP","Someday"],["To-Do"]);["","@C"].forEach(function(u){def("todo"+u,["ASAP","Someday"],["To-Do"]);def("read"+u,["Deutsch","Englisch"],["Titel","Autor"]);def("shop"+u,["Liste"],["Produkt","Markt"]);if(!data.sec["note"+u])data.sec["note"+u]=[{n:"Notiz",note:""}]});def("shopcb",["Liste"],["Produkt","Markt"]);def("watch",["Filme","Serien"],["Titel","Plattform"]);def("read",["Deutsch","Englisch"],["Titel","Autor"]);
  Object.keys(data.items).forEach(function(k){var L=data.items[k];if(L.length)(data.sec[k]=data.sec[k]||[]).push({n:"Bisher",cols:["Eintrag"],rows:L.map(function(x){return{v:[x.t],done:x.done}})})});
- data.items={};data.log=data.log||[];data.hidden=data.hidden||{};data.sportC=data.sportC||{ex:[],w:{}};
+ data.items={};data.log=data.log||[];
+ Object.keys(data.sec||{}).forEach(function(k){if(/^shop/.test(k))data.sec[k].forEach(function(c){if(c.cols)c.cols=c.cols.map(function(x){return x==="Ort"?"Markt":x})})});data.hidden=data.hidden||{};data.sportC=data.sportC||{ex:[],w:{}};
  [data.sport,data.sportC].forEach(function(x){x.tabs=x.tabs||["Warm-Up","Workout 1","Workout 2","Workout 3","Workout 4"].concat(x.more||[],"Daily")});
  if(!data.trips){data.trips=(data.sec.urlaub||[]).map(function(c,i){return{id:"t"+i,n:c.n,h:[],r:[],note:c.note||(c.rows||[]).map(function(r){return r.sub||r.v.join(" · ")}).join("\n")}})}data.da=data.da||[];data.da.forEach(function(x,i){x.id=x.id||"d"+Date.now()+i});data.pos=data.pos||{};data.order=data.order||{};data.by=data.by||{};
  var R=data.sec.read,de=R.filter(function(x){return x.n==="Deutsch"})[0],en=R.filter(function(x){return x.n==="Englisch"})[0];
  de=de||{n:"Deutsch",cols:["Titel","Autor"],rows:[]};en=en||{n:"Englisch",cols:["Titel","Autor"],rows:[]};
  R.forEach(function(x){if(x===de||x===en)return;if(x.note)de.rows.push({v:[x.note,""]});(x.rows||[]).forEach(function(r){de.rows.push(r.sub!==undefined?r:{v:[r.v[0]||"",r.v.slice(1).join(" ")],by:r.by})})});
- data.sec.read=[de,en];
+ if(R.length!==2||R.indexOf(de)<0||R.indexOf(en)<0)data.sec.read=[de,en];
  data.fin=data.fin||{};data.sport.more=data.sport.more||[];TABS=BASE.slice(0,-1).concat(data.sport.more,"Daily");
 }
 var TABS;var BASE=["Übungen","Warm-Up","Workout 1","Workout 2","Workout 3","Workout 4","Daily"];
@@ -138,26 +142,86 @@ function chips(names,plus){return'<nav>'+names.map(function(n,i){return btn("tab
 var PLAT=["Netflix","Amazon Prime","Disney +","Paramount +","Canal +","Kino"];
 function isPlat(k,c){return k==="watch"&&c.toLowerCase()==="plattform"}
 function platOpts(v){v=String(v||"").replace(/(\S)\+$/,"$1 +");return'<option value="">Plattform</option>'+(v&&PLAT.indexOf(v)<0?[v]:[]).concat(PLAT).map(function(p){return"<option"+(p===v?" selected":"")+">"+esc(p)+"</option>"}).join("")}
+var fold={};try{fold=JSON.parse(localStorage.getItem("fold"))||{}}catch(e){}
+function blk(el){var t=cur()[tab],w=el&&el.closest("[data-b]"),b=w?+w.dataset.b:0;return b?t.more[b-1]:t}
+function foldKey(el,r){var w=el.closest("[data-b]");return stack[stack.length-1]+"|"+cur()[tab].n+"|"+(w?w.dataset.b:0)+"|"+r.sub}
+function colsForm(id,label,btnText){return'<form id="'+id+'" class="col"><input id="sn" placeholder="'+label+'" aria-label="'+label+'" required><select id="st" aria-label="Art"><option value="l">Liste</option><option value="n">Freie Schreibfläche</option></select><div id="cols" class="col"><input class="cn" placeholder="Spalte 1" aria-label="Spaltenname"></div><button type="button" id="addcol" data-a="col">+ Spalte</button><button class="pri">'+btnText+"</button></form>"}
+function newBlock(name){var o={};if($("#st").value==="n")o.note="";else{o.cols=Array.from(document.querySelectorAll(".cn"),function(x){return x.value.trim()}).filter(Boolean);if(!o.cols.length)o.cols=["Titel"];o.rows=[]}o[name[0]]=name[1];return o}
+function blockView(k,s,b,fixed){
+ if(s.note!==undefined)return'<textarea data-f="note" aria-label="Notizen" placeholder="Schreib los …">'+esc(s.note)+"</textarea>";
+ var base=k.split("@")[0],key=stack[stack.length-1]+"|"+cur()[tab].n+"|"+b+"|";
+ var subs=fixed?"":s.rows.map(function(r,i){return r.sub===undefined?"":opt(String(i),"Unter: "+r.sub)}).join("");
+ var h=(fixed?"":'<form class="zf card line"><input class="zn" placeholder="Zwischenzeile" aria-label="Zwischenzeile" required><button>Hinzufügen</button></form>')+'<form class="rf card col">'+(subs?'<select class="under" aria-label="Wo einfügen">'+opt("","Ganz unten")+subs+"</select>":"")+s.cols.map(function(c){return c==="Markt"?shopIn('class="nv"',""):isPlat(k,c)?'<select class="nv" aria-label="Plattform">'+platOpts("")+"</select>":'<input class="nv" placeholder="'+esc(c)+'" aria-label="'+esc(c)+'">'}).join("")+'<button class="pri">Hinzufügen</button></form>';
+ if(!s.rows.length)return h+'<p class="muted">Noch keine Einträge.</p>';
+ var order=s.rows.map(function(r,i){return i}),sorted=base.indexOf("read")===0;
+ if(sorted){var a=s.cols.indexOf("Autor"),t=s.cols.indexOf("Titel"),out=[],seg=[];
+  var cmp=function(x,y){var p=s.rows[x].v,q=s.rows[y].v;return String(p[a]||"").localeCompare(String(q[a]||""),"de")||String(p[t]||"").localeCompare(String(q[t]||""),"de")};
+  order.forEach(function(i){if(s.rows[i].sub!==undefined){out=out.concat(seg.sort(cmp),i);seg=[]}else seg.push(i)});order=out.concat(seg.sort(cmp))}
+ var shut=false,rows=[];
+ order.forEach(function(i){var r=s.rows[i];
+  if(r.sub!==undefined){shut=!!fold[key+r.sub];rows.push('<tr class="sub"><td>'+btn("fold",shut?"▸":"▾",i)+'</td><td colspan="'+s.cols.length+'">'+field("sub",r.sub,"Zwischenzeile",i)+'</td><td class="num">'+btn("mv","⠿",i)+btn("delrow","✕",i)+"</td></tr>");return}
+  if(shut)return;
+  rows.push("<tr"+(r.done?' class="done"':"")+'><td class="num"><input type="checkbox" data-f="done" data-i="'+i+'" aria-label="Erledigt"'+(r.done?" checked":"")+"></td>"+s.cols.map(function(c,j){return"<td>"+(c==="Markt"?shopIn('data-f="cell" data-i="'+i+'" data-j="'+j+'"',r.v[j]):isPlat(k,c)?'<select data-f="cell" data-i="'+i+'" data-j="'+j+'" aria-label="Plattform">'+platOpts(r.v[j])+"</select>":field("cell",r.v[j],c,i,j))+"</td>"}).join("")+'<td class="num">'+mini(r.by)+(sorted?"":btn("mv","⠿",i))+"</td></tr>");
+ });
+ return h+table([""].concat(s.cols,""),rows);
+}
 function listView(k){var base=k.split("@")[0];
  var S=data.sec[k]||[],fixed=/^(watch|read|todo|todocb|shop|shopcb|note)$/.test(base);if(tab>S.length||fixed&&tab>=S.length)tab=0;var s=S[tab],h=fixed&&S.length<2?"":chips(S.map(function(x){return x.n}),!fixed);
- if(!s)return h+'<form id="sf" class="col"><input id="sn" placeholder="Name der Kategorie" aria-label="Name" required><select id="st" aria-label="Art"><option value="l">Liste</option><option value="n">Freie Schreibfläche</option></select><div id="cols" class="col"><input class="cn" placeholder="Spalte 1" aria-label="Spaltenname"></div><button type="button" id="addcol" data-a="col">+ Spalte</button><button class="pri">Kategorie erstellen</button></form>';
- if(s.note!==undefined)h+='<textarea data-f="note" aria-label="Notizen" placeholder="Schreib los …">'+esc(s.note)+'</textarea>';
- else{var subs=fixed?"":s.rows.map(function(r,i){return r.sub===undefined?"":opt(String(i),"Unter: "+r.sub)}).join("");h+=(fixed?"":'<form id="zf" class="card line"><input id="zn" placeholder="Zwischenzeile" aria-label="Zwischenzeile" required><button>Hinzufügen</button></form>')+'<form id="rf" class="card col">'+(subs?'<select id="under" aria-label="Wo einfügen">'+opt("","Ganz unten")+subs+"</select>":"")+s.cols.map(function(c){return c==="Ort"?shopIn('class="nv"',""):isPlat(k,c)?'<select class="nv" aria-label="Plattform">'+platOpts("")+'</select>':'<input class="nv" placeholder="'+esc(c)+'" aria-label="'+esc(c)+'">'}).join("")+'<button class="pri">Hinzufügen</button></form>'+(s.rows.length?table((/^shop/.test(base)?[""]:[]).concat(s.cols,""),s.rows.map(function(r,i){if(r.sub!==undefined)return'<tr class="sub"><td colspan="'+s.cols.length+'">'+field("sub",r.sub,"Zwischenzeile",i)+'</td><td class="num">'+btn("delrow","✕",i)+"</td></tr>";var sh=/^shop/.test(base);return"<tr"+(sh&&r.done?' class="done"':"")+">"+(sh?'<td class="num"><input type="checkbox" data-f="done" data-i="'+i+'" aria-label="Erledigt"'+(r.done?" checked":"")+"></td>":"")+s.cols.map(function(c,j){return"<td>"+(c==="Ort"?shopIn('data-f="cell" data-i="'+i+'" data-j="'+j+'"',r.v[j]):isPlat(k,c)?'<select data-f="cell" data-i="'+i+'" data-j="'+j+'" aria-label="Plattform">'+platOpts(r.v[j])+"</select>":field("cell",r.v[j],c,i,j))+"</td>"}).join("")+'<td class="num">'+mini(r.by)+(sh?"":btn("delrow","✕",i))+"</td></tr>"})):'<p class="muted">Noch keine Einträge.</p>')}
- return h+(fixed?"":'<div class="tools">'+btn("delsec","Kategorie löschen",0)+'</div>');
+ if(!s)return h+colsForm("sf","Name der Kategorie","Kategorie erstellen");
+ h+='<div data-b="0">'+blockView(k,s,0,fixed)+"</div>";
+ (s.more||[]).forEach(function(m,i){h+='<div data-b="'+(i+1)+'"><div class="line bhead">'+field("head",m.h,"Überschrift",0)+btn("delblk","✕",i)+"</div>"+blockView(k,m,i+1,fixed)+"</div>"});
+ if(!fixed)h+='<details class="card"><summary>+ Liste oder Schreibfläche</summary>'+colsForm("mf","Überschrift","Hinzufügen")+'</details><div class="tools">'+btn("delsec","Kategorie löschen",0)+"</div>";
+ return h;
 }
+function moveRow(R,r,d){
+ var i=R.indexOf(r);if(i<0)return;
+ if(r.sub===undefined){var j=i+d;if(j>=0&&j<R.length){R[i]=R[j];R[j]=r}return}
+ var starts=[0];R.forEach(function(x,n){if(n&&x.sub!==undefined)starts.push(n)});
+ var parts=starts.map(function(n,q){return R.slice(n,starts[q+1])}),p=starts.indexOf(i),t=p+d;
+ if(t<0||t>=parts.length)return;var m=parts[p];parts[p]=parts[t];parts[t]=m;
+ R.splice.apply(R,[0,R.length].concat([].concat.apply([],parts)));
+}
+var REG=["Brust","Rücken","Schultern","Arme","Core","Hüfte & Gesäß","Beine"],KAT=["Kraft","Mobility","Iso","Stretching"];
+function choose(id,label,L,v){return'<select id="'+id+'" aria-label="'+label+'">'+opt("",label)+(v&&L.indexOf(v)<0?[v]:[]).concat(L).map(function(x){return opt(esc(x),x,esc(v||""))}).join("")+"</select>"}
 function table(head,rows){return'<div class="card tbl"><table><thead><tr>'+head.map(function(c){return"<th>"+esc(c)+"</th>"}).join("")+"</tr></thead><tbody>"+rows.join("")+"</tbody></table></div>"}
 function short(w){return w==="Warm-Up"?"W":w==="Daily"?"D":w.replace(/^Workout /,"WO")}
 function used(id){return TABS.slice(1).filter(function(w){return(SP().w[w]||[]).some(function(b){return b.ex.some(function(x){return x.id===id})})}).map(short).join(", ")||"–"}
 function opt(v,t,c){return'<option value="'+v+'"'+(v===c?" selected":"")+'>'+esc(t)+'</option>'}
 function exList(E){
- var G={};E.forEach(function(x){var g=x.r.trim()||"Ohne Region";(G[g]=G[g]||[]).push(x)});
- return Object.keys(G).sort().map(function(g){return'<h2>'+esc(g)+'</h2><div class="card list">'+G[g].sort(function(a,b){return a.n.localeCompare(b.n)}).map(function(x){var i=E.indexOf(x),u=used(x.id);return'<div class="line"><div class="col"><b>'+esc(x.n)+mini(x.by)+'</b>'+(x.info?"<small>"+esc(x.info)+"</small>":"")+(u!=="–"?'<div class="tags">'+u.split(", ").map(function(w){return"<i>"+esc(w)+"</i>"}).join("")+"</div>":"")+'</div><small>'+(x.u==="s"?"Sek":"Wdh")+'</small>'+btn("edex","✎",i)+btn("delex","✕",i)+"</div>"}).join("")+"</div>"}).join("");
+ function groups(L,key,none){var G={};L.forEach(function(x){var g=(x[key]||"").trim()||none;(G[g]=G[g]||[]).push(x)});var first=key==="k"?KAT:REG;return first.filter(function(n){return G[n]}).concat(Object.keys(G).filter(function(n){return first.indexOf(n)<0}).sort()).map(function(n){return[n,G[n]]})}
+ return groups(E,"k","Ohne Kategorie").map(function(c){return"<h2 class=\"kat\">"+esc(c[0])+"</h2>"+groups(c[1],"r","Ohne Region").map(function(g){return"<h2>"+esc(g[0])+'</h2><div class="card list">'+g[1].sort(function(a,b){return a.n.localeCompare(b.n,"de")}).map(function(x){var i=E.indexOf(x),u=used(x.id);return'<div class="line"><div class="col"><b>'+esc(x.n)+mini(x.by)+"</b>"+(x.info?"<small>"+esc(x.info)+"</small>":"")+(u!=="–"?'<div class="tags">'+u.split(", ").map(function(w){return"<i>"+esc(w)+"</i>"}).join("")+"</div>":"")+"</div><small>"+(x.u==="s"?"Sek":"Wdh")+"</small>"+btn("edex","✎",i)+btn("delex","✕",i)+"</div>"}).join("")+"</div>"}).join("")}).join("");
+}
+var DAYS=["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"],ACT={Laufen:["Intervall","Schwelle","Sprint","Basis","Regeneration"],Radfahren:["Indoor","Outdoor"],Schwimmen:[],"Fußball":null},planOpen=false;
+function planView(){
+ var P=SP().plan||[],today=(new Date().getDay()+6)%7;
+ var h='<details class="card" id="pd"'+(planOpen?" open":"")+'><summary>+ Training planen</summary><form id="pf" class="col"><select id="pday" aria-label="Tag">'+DAYS.map(function(d,i){return opt(String(i),d,String(today))}).join("")+'</select><select id="pa" aria-label="Training" required>'+opt("","Training wählen")+SP().tabs.concat(Object.keys(ACT)).map(function(w){return opt(esc(w),w)}).join("")+'</select><input id="pkm" type="number" inputmode="decimal" min="0" step="any" placeholder="km" aria-label="Kilometer" hidden><select id="part" aria-label="Art" hidden></select><button class="pri">Hinzufügen</button></form></details>';
+ return h+DAYS.map(function(d,i){var L=P.filter(function(x){return x.day===i});return'<div class="card list day"><div class="line"><b>'+d+(i===today?" · heute":"")+"</b></div>"+L.map(function(x){return'<div class="line"><div class="col"><span>'+esc(x.w)+"</span>"+(x.km||x.art?"<small>"+esc([x.km?String(x.km).replace(".",",")+" km":"",x.art].filter(Boolean).join(" · "))+"</small>":"")+"</div>"+btn("delplan","✕",x.id)+"</div>"}).join("")+"</div>"}).join("")+btn("planimg","Plan als Bild speichern",0,0,"pri wide");
+}
+function planText(x){return x.w+[x.km?String(x.km).replace(".",",")+" km":"",x.art].filter(Boolean).map(function(t){return" · "+t}).join("")}
+function planImage(){
+ var P=SP().plan||[],W=1080,days=DAYS.map(function(d,i){return[d,P.filter(function(x){return x.day===i})]});
+ var H=200+days.reduce(function(n,d){return n+100+Math.max(1,d[1].length)*56+24},0),c=document.createElement("canvas"),g=c.getContext("2d");c.width=W;c.height=H;
+ function box(y,h,col){g.fillStyle=col;g.beginPath();if(g.roundRect)g.roundRect(40,y,W-80,h,28);else g.rect(40,y,W-80,h);g.fill()}
+ function text(t,x,y,size,col,bold){g.fillStyle=col;g.font=(bold?"800 ":"500 ")+size+"px system-ui,sans-serif";g.fillText(t,x,y,W-x-70)}
+ g.fillStyle="#f3f1f8";g.fillRect(0,0,W,H);text("Trainingsplan",48,100,64,"#1d1a29",true);text(who,48,155,36,"#6d687d");
+ var y=200;days.forEach(function(d){var h=100+Math.max(1,d[1].length)*56;box(y,h,"#fff");text(d[0],74,y+60,40,"#7c5cd6",true);
+  if(!d[1].length)text("–",74,y+122,36,"#6d687d");d[1].forEach(function(x,i){text(planText(x),74,y+122+i*56,36,"#1d1a29")});y+=h+24});
+ return c;
+}
+function savePlan(){
+ planImage().toBlob(function(blob){
+  var name="trainingsplan.png",file=new File([blob],name,{type:"image/png"});
+  if(dl){dl.save({filename:name,data:blob}).catch(function(){});return}
+  if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file]}).catch(function(){});return}
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+ },"image/png");
 }
 function sportView(){
  if(tab>TABS.length)tab=0;
- var E=SP().ex,h=chips(TABS);
+ var E=SP().ex,h=chips(TABS).replace("<nav>",'<nav>'+btn("tab","Wochenplan",-1,0,tab===-1?"pri":""));
+ if(tab===-1)return h+planView();
  if(tab===TABS.length)return h+'<form id="wf" class="card col"><b>Neues Workout</b><input id="wn" maxlength="20" aria-label="Name" value="Workout '+(SP().tabs.length-1)+'" required><button class="pri">Workout anlegen</button></form>';
- if(!tab){var x=E.filter(function(y){return y.id===edit})[0]||{n:"",r:"",info:"",u:"w"};return h+'<form id="ef" class="card col"><input id="en" placeholder="Übungsname" aria-label="Übungsname" value="'+esc(x.n)+'" required><div class="line"><input id="er" placeholder="Region" aria-label="Region" value="'+esc(x.r)+'"><select id="eu" aria-label="Einheit">'+opt("w","Wdh",x.u)+opt("s","Sekunden",x.u)+'</select></div><input id="ei" placeholder="Info (optional)" aria-label="Info" value="'+esc(x.info)+'"><button class="pri">'+(x.id?"Änderung speichern":"Übung hinzufügen")+'</button></form>'+(E.length?exList(E):'<p class="muted">Noch keine Übungen.</p>')}
+ if(!tab){var x=E.filter(function(y){return y.id===edit})[0]||{n:"",r:"",info:"",u:"w"};return h+'<form id="ef" class="card col"><input id="en" placeholder="Übungsname" aria-label="Übungsname" value="'+esc(x.n)+'" required><div class="line">'+choose("ek","Kategorie",KAT,x.k)+choose("er","Region",REG,x.r)+'</div><div class="line"><select id="eu" aria-label="Einheit">'+opt("w","Wdh",x.u)+opt("s","Sekunden",x.u)+'</select></div><input id="ei" placeholder="Info (optional)" aria-label="Info" value="'+esc(x.info)+'"><button class="pri">'+(x.id?"Änderung speichern":"Übung hinzufügen")+'</button></form>'+(E.length?exList(E):'<p class="muted">Noch keine Übungen.</p>')}
  var B=SP().w[TABS[tab]]||[];
  h+='<form id="bf" class="card col"><b>Neuer Block</b><div class="line"><select id="bm" aria-label="Art">'+opt("r","Runden")+opt("l","Leiter")+'</select><input id="bn" inputmode="numeric" placeholder="Anzahl Runden" aria-label="Anzahl Runden"></div><input id="bd" placeholder="Beschreibung (optional)" aria-label="Beschreibung"><button class="pri">Block hinzufügen</button></form>';
  if(B.length)h+=E.length?'<form id="xf" class="card col"><b>Übung einfügen</b><select id="xb" aria-label="Block">'+B.map(function(b,i){return'<option value="'+i+'"'+(i===B.length-1?" selected":"")+'>Block '+(i+1)+'</option>'}).join("")+'</select><select id="xe" aria-label="Übung" required>'+opt("","Übung wählen")+E.map(function(e){return opt(e.id,e.n+(e.u==="s"?" (Sek)":" (Wdh)"))}).join("")+'</select><input id="xa" inputmode="numeric" placeholder="Wdh / Sek" aria-label="Wiederholungen oder Sekunden"'+(B[B.length-1].m==="l"?" hidden":"")+'><button class="pri">Einfügen</button></form>':'<p class="muted">Lege zuerst unter „Übungen“ eine Übung an.</p>';
@@ -184,10 +248,10 @@ function daView(){
 }
 function shopIn(attr,v){
  var L=["Hofer","Billa","Spar","Lidl","Fressnapf"],add=attr.indexOf('class="nv"')>=0;
- var o='<option value="">Ort</option>'+(v&&L.indexOf(v)<0?[v]:[]).concat(L).map(function(x){return"<option"+(x===v?" selected":"")+">"+esc(x)+"</option>"}).join("");
- return add?'<select id="os" aria-label="Ort">'+o+'<option value="__">Anderer Shop …</option></select><input class="nv" id="ox" placeholder="Name des Shops" aria-label="Name des Shops" hidden>':"<select "+attr+' aria-label="Ort">'+o+"</select>";
+ var o='<option value="">'+(add?"Markt":"")+'</option>'+(v&&L.indexOf(v)<0?[v]:[]).concat(L).map(function(x){return"<option"+(x===v?" selected":"")+">"+esc(x)+"</option>"}).join("");
+ return add?'<select class="os" aria-label="Markt">'+o+'<option value="__">Anderer Shop …</option></select><input class="nv ox" placeholder="Name des Shops" aria-label="Name des Shops" hidden>':"<select "+attr+' aria-label="Markt">'+o+"</select>";
 }
-function purge(){Object.keys(data.sec).forEach(function(k){if(/^shop/.test(k))data.sec[k].forEach(function(c){c.rows=c.rows.filter(function(r){return!r.done})})})}
+function purge(){var f=function(c){if(c.rows)c.rows=c.rows.filter(function(r){return!r.done})};Object.keys(data.sec).forEach(function(k){data.sec[k].forEach(function(c){f(c);(c.more||[]).forEach(f)})})}
 function day(d){return d?d.split("-").reverse().join("."):""}
 function inp(id,type,label){return'<label>'+label+'<input id="'+id+'" type="'+type+'"></label>'}
 function trip(){return data.trips[tab]}
@@ -223,7 +287,7 @@ function face(w){return w==="Carina"?"👩":"👨"}
 function all(){return P.concat(P.map(function(t){return[t[0]+"@C",t[1],t[2]]}),data.tiles.map(function(t){return["list:"+t.id,t.name,t.icon]}),CB).filter(function(t){return!data.hidden[t[0]]})}
 function mine(){return who==="Carina"?"carina":"patrick"}
 function SP(r){return/@C$/.test(r||stack[stack.length-1])?data.sportC:data.sport}
-function delWo(w){var S=SP();S.tabs.splice(S.tabs.indexOf(w),1);delete S.w[w];tab=0}
+function delWo(w){var S=SP();S.tabs.splice(S.tabs.indexOf(w),1);delete S.w[w];S.plan=(S.plan||[]).filter(function(x){return x.w!==w});tab=0}
 function secOf(id){return data.pos[id]||(CB.some(function(x){return x[0]===id})?"cb":/@C$/.test(id)?"carina":"patrick")}
 function tilesOf(c){var o=data.order[c]||[];function n(t){var i=o.indexOf(t[0]);return i<0?999:i}return all().filter(function(t){return secOf(t[0])===c}).sort(function(a,b){return n(a)-n(b)})}
 function isCB(){var r=stack[stack.length-1];return all().some(function(x){return x[0]===r})&&secOf(r)==="cb"}
@@ -235,21 +299,23 @@ function claim(id){
  if(id.indexOf("sport")===0)SP(id).ex.forEach(function(x){x.by=x.by||"Patrick"});
  Object.keys(APPKEY).forEach(function(k){if(APPKEY[k]===id)ids(localStorage.getItem(k)).forEach(function(n){data.by[n]=data.by[n]||"Patrick"})});
 }
-var newSec="cb",lastR="",selW=null,press=null,held=false,sheet=$("#sheet"),sel="";
+var rowSel=null,newSec="cb",lastR="",selW=null,press=null,held=false,sheet=$("#sheet"),sel="";
 function stop(){clearTimeout(press)}
 main.addEventListener("pointerdown",function(e){
- held=false;stop();var b=e.target.closest(".grid .tile[data-go]"),w=stack[stack.length-1].indexOf("sport")===0&&e.target.closest('nav [data-a="tab"]');
- if(w&&!+w.dataset.i)w=null;if(!b&&!w)return;
+ held=false;stop();var route=stack[stack.length-1],b=e.target.closest(".grid .tile[data-go]"),w=e.target.closest('nav [data-a="tab"]'),T=null;
+ if(w){var sp=route.indexOf("sport")===0,arr=sp?SP().tabs:route==="list:urlaub"?data.trips:route.indexOf("list:")===0?cur():null,off=sp?1:0,n=+w.dataset.i-off;if(arr&&n>=0&&n<arr.length)T={arr:arr,item:arr[n],off:off,sport:sp}}
+ if(!b&&!T)return;
  var x=e.clientX,y=e.clientY;main.onpointermove=function(m){if(Math.abs(m.clientX-x)+Math.abs(m.clientY-y)>12)stop()};
- press=setTimeout(function(){held=true;var name,c;
-  if(w){selW=TABS[+w.dataset.i];name=selW}else{selW=null;sel=b.dataset.go;c=secOf(sel);name=all().filter(function(t){return t[0]===sel})[0][1]}
-  sheet.innerHTML="<b>"+esc(name)+'</b><button data-mv="-1">'+(w?"Nach links":"Nach vorne")+'</button><button data-mv="1">'+(w?"Nach rechts":"Nach hinten")+"</button>"+(w?"":'<button data-mv="s">Zu '+(c==="cb"?esc(who):"den gemeinsamen Kacheln")+" verschieben</button>")+'<button data-mv="d">Löschen</button><button data-mv="x">Schließen</button>';sheet.hidden=false},550);
+ press=setTimeout(function(){held=true;var name,c;rowSel=null;
+  if(T){selW=T;name=T.sport?T.item:T.item.n}else{selW=null;sel=b.dataset.go;c=secOf(sel);name=all().filter(function(t){return t[0]===sel})[0][1]}
+  sheet.innerHTML="<b>"+esc(name)+'</b><button data-mv="-1">'+(T?"Nach links":"Nach vorne")+'</button><button data-mv="1">'+(T?"Nach rechts":"Nach hinten")+"</button>"+(T?"":'<button data-mv="s">Zu '+(c==="cb"?esc(who):"den gemeinsamen Kacheln")+" verschieben</button>")+(!T||T.sport?'<button data-mv="d">Löschen</button>':"")+'<button data-mv="x">Schließen</button>';sheet.hidden=false},550);
 });
 ["pointerup","pointercancel","pointerleave"].forEach(function(n){main.addEventListener(n,stop)});
 main.addEventListener("contextmenu",function(e){if(e.target.closest(".tile"))e.preventDefault()});
 sheet.onclick=function(e){
  var b=e.target.closest("button");if(!b)return;var m=b.dataset.mv;if(m==="d"&&!armed(b))return;
- if(selW){var S=SP(),now=TABS[tab],p=S.tabs.indexOf(selW),q=p+ +m;if(m==="d")delWo(selW);else if(m!=="x"&&q>=0&&q<S.tabs.length){S.tabs[p]=S.tabs[q];S.tabs[q]=selW}TABS=["Übungen"].concat(S.tabs);tab=Math.max(0,TABS.indexOf(now));selW=null;sheet.hidden=true;save();render();return}
+ if(rowSel){if(m!=="x"){moveRow(rowSel.R,rowSel.r,+m);save();logit("Reihenfolge geändert")}rowSel=null;sheet.hidden=true;render();return}
+ if(selW){var T=selW,p=T.arr.indexOf(T.item),q=p+ +m,nowi=T.arr[tab-T.off];if(m==="d")delWo(T.item);else if(m!=="x"&&q>=0&&q<T.arr.length){T.arr[p]=T.arr[q];T.arr[q]=T.item;if(nowi!==undefined)tab=T.arr.indexOf(nowi)+T.off}selW=null;sheet.hidden=true;save();render();return}
  if(m==="x"){sheet.hidden=true;return}
  var c=secOf(sel);if(m==="d"){if(sel.indexOf("list:c")===0){data.tiles=data.tiles.filter(function(t){return"list:"+t.id!==sel});delete data.sec[sel.slice(5)]}else data.hidden[sel]=1;sheet.hidden=true;save();render();return}
  if(m==="s"){var to=c==="cb"?mine():"cb";if(to==="cb")claim(sel);data.pos[sel]=to;data.order[to]=tilesOf(to).map(function(t){return t[0]}).filter(function(x){return x!==sel}).concat(sel)}
@@ -278,7 +344,7 @@ window.addEventListener("storage",function(e){
 function sha(v){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(v)).then(function(h){return Array.from(new Uint8Array(h),function(b){return b.toString(16).padStart(2,"0")}).join("")})}
 function render(){
  var r=stack[stack.length-1],p=r.split(":"),k=p[0],v=p[1],title="",app=k==="app";
- var nv=main.querySelector("nav"),sl=nv?nv.scrollLeft:0,same=r===lastR;if(!same&&/^list:shop/.test(lastR)){purge();save()}lastR=r;menu.hidden=true;$("#neu").textContent=r.indexOf("sport")===0?"Neues Workout":r==="list:urlaub"?"Neues Reiseziel":"Neue Kachel";sheet.hidden=true;if(r!=="list:gift")giftOk=false;main.hidden=app;frame.hidden=!app;$("#back").hidden=stack.length<2;
+ var nv=main.querySelector("nav"),sl=nv?nv.scrollLeft:0,same=r===lastR;if(!same&&/^list:/.test(lastR)){purge();save()}lastR=r;menu.hidden=true;$("#neu").textContent=r.indexOf("sport")===0?"Neues Workout":r==="list:urlaub"?"Neues Reiseziel":"Neue Kachel";sheet.hidden=true;if(r!=="list:gift")giftOk=false;main.hidden=app;frame.hidden=!app;$("#back").hidden=stack.length<2;
  if(app){title={kal:"Kalorien",food:"Foodspots",rez:"Mahlzeit"}[v.split("@")[0]];open(v)}
  else{frame.removeAttribute("srcdoc");
   if(k==="log"){title="Protokoll";main.innerHTML=data.log.length?'<div class="card list">'+data.log.filter(function(l){return[mine(),"cb"].indexOf(secOf(l.a))>=0}).map(function(l){return'<div class="line"><span>'+face(l.w)+'</span><div class="col">'+esc(l.m)+"<small>"+esc(l.w)+", "+when(l.t)+"</small></div></div>"}).join("")+"</div>":'<p class="muted">Noch keine Änderungen.</p>'}
@@ -317,7 +383,11 @@ main.onclick=function(e){
  if(a==="col"){var n=$("#cols").children.length+1;$("#cols").insertAdjacentHTML("beforeend",'<input class="cn" placeholder="Spalte '+n+'" aria-label="Spaltenname">');return}
  if(a.indexOf("del")===0&&!armed(b))return;
  if(a==="line"){line=i;render();return}
- if(a.indexOf("del")===0){var dr=a==="delrow"&&cur()[tab].rows[i];logit(dr?"„"+(dr.sub||dr.v[0])+"“ gelöscht":a==="delda"?"„"+data.da[i].p+"“ gelöscht":a==="delfin"?"Monat "+d.i+" gelöscht":a==="delex"?"„"+SP().ex[i].n+"“ gelöscht":"etwas gelöscht")}
+ if(a==="fold"){var fk=foldKey(b,blk(b).rows[i]);if(fold[fk])delete fold[fk];else fold[fk]=1;localStorage.setItem("fold",JSON.stringify(fold));render();return}
+ if(a==="mv"){var B=blk(b);rowSel={R:B.rows,r:B.rows[i]};selW=null;sheet.innerHTML="<b>"+esc(rowSel.r.sub||rowSel.r.v[0])+'</b><button data-mv="-1">Nach oben</button><button data-mv="1">Nach unten</button><button data-mv="x">Schließen</button>';sheet.hidden=false;return}
+ if(a==="planimg"){savePlan();return}
+ if(a==="delplan"){if(!armed(b))return;SP().plan=SP().plan.filter(function(x){return x.id!==d.i});save();logit("Training entfernt");render();return}
+ if(a.indexOf("del")===0){var dr=a==="delrow"&&blk(b).rows[i];logit(dr?"„"+(dr.sub||dr.v[0])+"“ gelöscht":a==="delda"?"„"+data.da[i].p+"“ gelöscht":a==="delfin"?"Monat "+d.i+" gelöscht":a==="delex"?"„"+SP().ex[i].n+"“ gelöscht":"etwas gelöscht")}
  if(a==="tab"){tab=i;edit=""}
  if(a==="edex"){edit=SP().ex[i].id;render();main.scrollTop=0;return}
  if(a==="delfin")delete data.fin[d.i];
@@ -329,7 +399,8 @@ main.onclick=function(e){
  if(a==="ticket"){ticket(trip().r[i]);return}
  if(a==="restore"){delete data.hidden[d.i];stack.pop()}
  if(a==="delwo")delWo(TABS[tab]);
- if(a==="delrow")cur()[tab].rows.splice(i,1);
+ if(a==="delrow")blk(b).rows.splice(i,1);
+ if(a==="delblk")cur()[tab].more.splice(i,1);
  if(a==="delsec"){cur().splice(tab,1);tab=0}
  if(a==="deltile"){data.tiles=data.tiles.filter(function(t){return t.id!==k});delete data.sec[k];stack.pop()}
  if(a==="delex"){var id=SP().ex.splice(i,1)[0].id;Object.keys(SP().w).forEach(function(w){SP().w[w].forEach(function(bl){bl.ex=bl.ex.filter(function(x){return x.id!==id})})})}
@@ -342,9 +413,10 @@ main.oninput=function(e){
  if(f==="tnote")trip().note=v;
  if(f==="daN")data.da[i].p=v;
  if(f==="daS"){data.da[i].s=parseFloat(v.replace(",","."))||0;$("#daSum").innerHTML=daSum()}
- if(f==="sub")cur()[tab].rows[i].sub=v;
- if(f==="note")cur()[tab].note=v;
- if(f==="cell")cur()[tab].rows[i].v[j]=v;
+ if(f==="sub")blk(el).rows[i].sub=v;
+ if(f==="head")cur()[tab].more[+el.closest("[data-b]").dataset.b-1].h=v;
+ if(f==="note")blk(el).note=v;
+ if(f==="cell")blk(el).rows[i].v[j]=v;
  if(f==="en"&&v.trim())SP().ex[i].n=v;
  if(f==="er")SP().ex[i].r=v;
  if(f==="ei")SP().ex[i].info=v;
@@ -355,21 +427,22 @@ main.oninput=function(e){
 };
 main.onchange=function(e){
  var el=e.target,f=el.dataset.f,i=+el.dataset.i;
- if(f==="cell"&&el.tagName==="SELECT"){cur()[tab].rows[i].v[+el.dataset.j]=el.value;save();logit("Eintrag geändert");return}
+ if(f==="cell"&&el.tagName==="SELECT"){blk(el).rows[i].v[+el.dataset.j]=el.value;save();logit("Eintrag geändert");return}
  if(el.id==="bm"){$("#bn").hidden=el.value==="l";return}
  if(el.id==="xb"){$("#xa").hidden=blocks()[+el.value].m==="l";return}
  if(el.id==="rt"){$("#rw").hidden=el.value==="Auto";$("#rfh").hidden=el.value!=="Flugzeug";$("#rtk").hidden=el.value!=="Zug";return}
- if(el.id==="os"){var ox=$("#ox");ox.hidden=el.value!=="__";ox.value=el.value==="__"?"":el.value;if(!ox.hidden)ox.focus();return}
+ if(el.classList.contains("os")){var ox=el.nextElementSibling;ox.hidden=el.value!=="__";ox.value=el.value==="__"?"":el.value;if(!ox.hidden)ox.focus();return}
+ if(el.id==="pa"){var w=el.value,L=ACT.hasOwnProperty(w)?ACT[w]:null,ar=$("#part");$("#pkm").hidden=!L;ar.hidden=!(L&&L.length);ar.innerHTML=L&&L.length?opt("",w==="Laufen"?"Art wählen":"Indoor/Outdoor")+L.map(function(x){return opt(x,x)}).join(""):"";return}
  if(el.id==="st"){$("#cols").hidden=$("#addcol").hidden=el.value==="n";return}
  if(f==="daZ")data.da[i].z=el.value;
  else if(f==="P"||f==="C"){data.da[i][f]=el.checked;if(!data.da[i].P&&!data.da[i].C){data.da[i][f]=true;alertMsg("Mindestens eine Person muss betroffen sein.")}}
- else if(f==="done")cur()[tab].rows[i].done=el.checked;
+ else if(f==="done")blk(el).rows[i].done=el.checked;
  else if(f==="unit")SP().ex[i].u=el.value;
  else return;
  save();logit("Eintrag geändert");render();
 };
 main.onsubmit=function(e){
- e.preventDefault();var id=e.target.id,k=stack[stack.length-1].split(":")[1],msg="";
+ e.preventDefault();var id=e.target.id||e.target.classList[0],fm=e.target,k=stack[stack.length-1].split(":")[1],msg="";
  if(id==="gf"){var gp=$("#gp").value;if(gp.length<4){alertMsg("Mindestens 4 Zeichen.");return}sha(gp).then(function(x){if(!data.gift){data.gift=x;save()}if(x===data.gift){giftOk=true;render()}else alertMsg("Falsches Passwort.")});return}
  if(document.activeElement)document.activeElement.blur();
  if(id==="df"){var dn=$("#dn").value.trim(),ds=parseFloat($("#ds").value),P1=$("#dp").checked,C1=$("#dc").checked;if(!dn||!(ds>=0))return;if(!P1&&!C1){alertMsg("Wähle, wen es betrifft.");return}var old=data.da.filter(function(d){return d.id===edit})[0],nd={id:old?old.id:"d"+Date.now(),p:dn,s:ds,y:$("#dm").value==="y",z:$("#dz").value,P:P1,C:C1,by:old?old.by:who};if(old)data.da[data.da.indexOf(old)]=nd;else data.da.push(nd);edit="";msg="Dauerauftrag „"+dn+"“ "+(old?"geändert":"hinzugefügt")}
@@ -377,15 +450,17 @@ main.onsubmit=function(e){
  if(id==="hf"){var hn=$("#hn").value.trim();if(!hn)return;trip().h.push({n:hn,url:$("#hu").value.trim(),v:$("#hv").value,b:$("#hb").value});msg="Hotel „"+hn+"“"}
  if(id==="rsf"){var ty=$("#rt").value,x={dir:$("#rr").value,t:ty,d:ty==="Auto"?"":$("#rd").value,z:ty==="Auto"?"":$("#rz").value,fh:ty==="Flugzeug"?$("#rfh").value.trim():""},fl=ty==="Zug"&&$("#rfile").files[0];trip().r.push(x);msg=x.dir+" eingetragen";
   if(fl){var rd=new FileReader();rd.onload=function(){var key="ticket-"+Date.now();photos(function(db){var tx=db.transaction("p","readwrite");tx.objectStore("p").put(rd.result,key);tx.oncomplete=function(){x.file=key;x.fn=fl.name;save();render()}})};rd.readAsDataURL(fl)}}
- if(id==="zf"){var z=$("#zn").value.trim();if(!z)return;cur()[tab].rows.push({sub:z,by:who});msg="Zwischenzeile „"+z+"“"}
+ if(id==="pf"){var pw=$("#pa").value;if(!pw)return;planOpen=true;(SP().plan=SP().plan||[]).push({id:"p"+Date.now(),day:+$("#pday").value,w:pw,km:$("#pkm").hidden?"":parseFloat($("#pkm").value)||"",art:$("#part").hidden?"":$("#part").value});msg="Training "+pw+" am "+DAYS[+$("#pday").value]}
+ if(id==="zf"){var z=fm.querySelector(".zn").value.trim();if(!z)return;blk(fm).rows.push({sub:z,by:who});msg="Zwischenzeile „"+z+"“"}
  if(id==="nf"){var n=$("#nn").value.trim();if(!n)return;var tid="c"+Date.now();data.tiles.push({id:tid,name:n,icon:$("#ni").value.trim()||"⭐"});data.pos["list:"+tid]=newSec;stack.pop()}
- if(id==="ef"){var en=$("#en").value.trim();if(!en)return;var nx={by:at0(edit)||who,id:edit||"e"+Date.now(),n:en,r:$("#er").value.trim(),info:$("#ei").value.trim(),u:$("#eu").value},at=SP().ex.map(function(y){return y.id}).indexOf(edit);if(at<0)SP().ex.push(nx);else SP().ex[at]=nx;edit=""}
+ if(id==="ef"){var en=$("#en").value.trim();if(!en)return;var nx={by:at0(edit)||who,id:edit||"e"+Date.now(),n:en,r:$("#er").value,k:$("#ek").value,info:$("#ei").value.trim(),u:$("#eu").value},at=SP().ex.map(function(y){return y.id}).indexOf(edit);if(at<0)SP().ex.push(nx);else SP().ex[at]=nx;edit=""}
  if(id==="wf"){var w=$("#wn").value.trim();if(!w)return;if(TABS.indexOf(w)>=0){alertMsg("Diesen Namen gibt es schon.");return}SP().tabs.push(w)}
  if(id==="ff"){var v=parseFloat($("#fv").value),m=+$("#fm").value,key=$("#fy").value+"-"+(m<10?"0":"")+m;if(!(v>=0))return;var F=data.fin[key]=data.fin[key]||{},pw=$("#fw").value;F[pw]=Math.round(((F[pw]||0)+v*+$("#fo").value)*100)/100}
  if(id==="bf"){var m=$("#bm").value;blocks().push({m:m,n:m==="r"?$("#bn").value.trim():"",d:$("#bd").value.trim(),ex:[]})}
  if(id==="xf"){if(!$("#xe").value)return;var bl=blocks()[+$("#xb").value];bl.ex.push({id:$("#xe").value,a:bl.m==="r"?$("#xa").value.trim():""})}
- if(id==="sf"){var s={n:$("#sn").value.trim()};if(!s.n)return;if($("#st").value==="n")s.note="";else{s.cols=Array.from(document.querySelectorAll(".cn"),function(x){return x.value.trim()}).filter(Boolean);if(!s.cols.length)s.cols=["Titel"];s.rows=[]}(data.sec[k]=data.sec[k]||[]).push(s)}
- if(id==="rf"){var vals=Array.from(document.querySelectorAll(".nv"),function(x){return x.value.trim()});if(!vals.join(""))return;var R=cur()[tab].rows,u=$("#under"),at2=R.length;if(u&&u.value!==""){at2=+u.value+1;while(at2<R.length&&R[at2].sub===undefined)at2++}R.splice(at2,0,{v:vals,by:who});msg="„"+vals.filter(Boolean)[0]+"“ hinzugefügt"}
+ if(id==="sf"){var nm=$("#sn").value.trim();if(!nm)return;(data.sec[k]=data.sec[k]||[]).push(newBlock(["n",nm]))}
+ if(id==="mf"){var mh=$("#sn").value.trim();if(!mh)return;var t=cur()[tab],nb=newBlock(["h",mh]);nb.id="b"+Date.now();(t.more=t.more||[]).push(nb);msg="„"+mh+"“ angelegt"}
+ if(id==="rf"){var vals=Array.from(fm.querySelectorAll(".nv"),function(x){return x.value.trim()});if(!vals.join(""))return;var R=blk(fm).rows,u=fm.querySelector(".under"),at2=R.length;if(u&&u.value!==""){at2=+u.value+1;while(at2<R.length&&R[at2].sub===undefined)at2++}R.splice(at2,0,{v:vals,by:who});msg="„"+vals.filter(Boolean)[0]+"“ hinzugefügt"}
  save();logit(msg||{nf:"neue Kachel",ef:"Übung gespeichert",bf:"Block hinzugefügt",xf:"Übung eingefügt",wf:"Workout angelegt",sf:"Kategorie erstellt",ff:id==="ff"?$("#fw").value+" "+($("#fo").value<0?"−":"+")+$("#fv").value+" € für "+$("#fm").value+"/"+$("#fy").value:""}[id]);render();
 };
 function photos(cb){var r=indexedDB.open("foodspots-photos",1);r.onupgradeneeded=function(){r.result.createObjectStore("p")};r.onsuccess=function(){cb(r.result)};r.onerror=function(){cb(null)}}
